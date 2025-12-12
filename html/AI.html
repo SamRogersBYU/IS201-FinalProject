@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Offline Word Guess Game</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@700&display=swap');
+body {
+    font-family:'Roboto Mono', monospace;
+    background:#1a1a1a;color:#e0e0e0;
+    display:flex;flex-direction:column;
+    align-items:center;padding:0;margin:0;
+    min-height:100vh;
+}
+header {
+    width:100%;background:#111; padding:15px 30px; display:flex; justify-content:flex-end;
+}
+header a { color:#00ffff; text-decoration:none; margin-left:20px; font-weight:bold; }
+header a:hover { color:#0ff; }
+h1 { margin:30px 0 15px; color:#00dddd; }
+#board { display:grid; grid-template-rows:repeat(6,60px); grid-template-columns:repeat(5,60px); gap:8px; margin-bottom:20px; }
+.tile { display:flex; justify-content:center; align-items:center; background:#333; border-radius:8px; border:2px solid #444; font-size:1.5rem; font-weight:bold; text-transform:uppercase; color:#fff; }
+.correct { background:#4caf50; color:#000; }
+.present { background:#ffb300; color:#000; }
+.absent  { background:#555; color:#fff; }
+#input-section { margin-bottom:15px; }
+input { padding:8px; font-size:1rem; width:170px; border:2px solid #444; border-radius:6px; background:#222; color:#fff; }
+button { margin-left:8px; padding:8px 14px; font-size:1rem; border:none; border-radius:6px; background:#00ffff; color:#000; cursor:pointer; font-weight:bold; }
+button:hover { background:#0ff; }
+#keyboard { display:flex; flex-wrap:wrap; width:350px; justify-content:center; margin-top:10px; }
+.key { width:38px; height:38px; margin:3px; background:#555; border-radius:6px; display:flex; justify-content:center; align-items:center; font-weight:bold; color:#fff; font-size:0.9rem; }
+.key.correct { background:#4caf50;color:#000; }
+.key.present { background:#ffb300;color:#000; }
+.key.absent  { background:#444;color:#fff; }
+#message { margin-top:15px; font-size:1rem; }
+</style>
+</head>
+<body>
+
+<header>
+    <a href="../index.html">Home</a>
+    <a href="RWC.html">Rugby</a>
+</header>
+
+<h1>Offline Word Guess Game</h1>
+
+<div id="board"></div>
+
+<div id="input-section">
+    <input type="text" id="guessInput" maxlength="5" placeholder="Enter guess">
+    <button onclick="submitGuess()">Submit</button>
+    <button onclick="restartGame()">Restart</button>
+</div>
+
+<div id="keyboard"></div>
+<p id="message"></p>
+
+<script>
+// Short answer list
+const ANSWER_WORDS = [
+  "ABOUT","AFTER","AGAIN","AGENT","ALIGN","ALIVE","ALONE","ALONG","ALTER","AMONG",
+"ANGER","ANGLE","APPLE","APPLY","AREAS","ARISE","ARRAY","ASSET","AUDIO","AVOID",
+"BEACH","BEARD","BEAST","BEGIN","BELOW","BIRTH","BLACK","BLAME","BLINK","BLOCK",
+"BLOOD","BOARD","BOOST","BRAIN","BREAK","BRICK","BRIEF","BRING","BROAD","BROWN",
+"BUILD","BUILT","BUTTON","CABLE","CALM","CARRY","CATCH","CAUSE","CHAIN","CHAIR",
+"CHANT","CHASE","CHEST","CHIEF","CHILD","CHILL","CHORD","CIRCLE","CLAIM","CLASS",
+"CLEAN","CLEAR","CLIMB","CLOCK","CLOSE","CLOUD","COAST","COLOR","COULD","COUNT",
+"COURT","COVER","CRAFT","CRANE","CRASH","CROSS","CROWD","CROWN","DAILY","DANCE",
+"DEATH","DELAY","DEPTH","DOCTOR","DOING","DOZEN","DRAFT","DRAMA","DRAWN","DREAM",
+"DRESS","DRILL","DRINK","DRIVE","DRUGS","DROVE","EAGER","EARLY","EARTH","EIGHT",
+"ELITE","EMPTY","ENJOY","ENTER","ENTRY","EQUAL","ERROR","EVENT","EVERY","EXACT",
+"EXIST","EXTRA","FAITH","FANCY","FATAL","FAULT","FAVOR","FEAST","FEEL","FIBER",
+"FIELD","FIGHT","FINAL","FIND","FIRST","FLAME","FLASH","FLEET","FLOAT","FLOOD",
+"FLOOR","FOCUS","FORCE","FOUND","FRAME","FRAUD","FRESH","FRONT","FRUIT","FULLY",
+"FUNNY","FUTURE","GAMES","GIVEN","GLASS","GLOBAL","GLOOM","GRACE","GRADE","GRAIN",
+"GRAND","GRANT","GRAPE","GRAPH","GRASS","GREAT","GREEN","GREY","GROUP","GROWN",
+"GUARD","GUESS","GUEST","GUIDE","HAPPY","HARSH","HEART","HEAVY","HENCE","HORSE",
+"HUMAN","HUMOR","IDEAL","IMAGE","IMPLY","INDEX","INNER","INPUT","ISSUE","JEALO",
+"JUICE","KNOCK","LARGE","LAUGH","LEARN","LEAST","LEAVE","LEGAL","LEVEL","LIGHT",
+"LIMIT","LOCAL","LOGIC","LOOSE","LOVED","LOWER","LUCKY","MAGIC","MAJOR","MAKER",
+"MARCH","MATCH","MAYBE","MECAN","MEDIA","MERGE","METAL","METRO","MIGHT","MINOR",
+"MODEL","MONEY","MONTH","MORAL","MOTOR","MOUNT","MOUSE","MOUTH","MOVIE","MUSIC",
+"NERVE","NEVER","NEWLY","NIGHT","NOISE","NOTED","NOVEL","NURSE","OFFER","ORDER",
+"OTHER","OUTER","PAINT","PANEL","PAPER","PARTY","PEACE","PENNY","PERFECT","PHONE",
+"PHOTO","PIANO","PILOT","POINT","POWER","PRESS","PRICE","PRIDE","PRIME","PRIOR",
+"PRIZE","PROUD","PROVE","PUBLIC","PUNCH","PURSE","QUICK","QUIET","RANK","RAPID",
+"RATIO","REACH","READY","REALM","REARN","REBEL","REFER","RELAX","REPLY","REPORT",
+"RESET","RESIN","RHYME","RIVAL","RIVER","ROBOT","ROUGH","ROUND","ROUTE","ROYAL",
+"RULES","RURAL","RUSH","SCALE","SCENE","SCOOP","SCORE","SEATS","SECOND","SECRET",
+"SEED","SEIZE","SHAPE","SHARE","SHARP","SHEEP","SHELF","SHINE","SHIRT","SHOCK",
+"SHOOT","SHORT","SHOWN","SIGHT","SIMIL","SING","SKILL","SKIRT","SLASH","SLEEP",
+"SLICK","SLIDE","SMALL","SMART","SMILE","SMOKE","SOLID","SOLVE","SOUND","SOUTH",
+"SPEAK","SPEED","SPELL","SPEND","SPICE","SPITE","SPLIT","SPORT","STAGE","STAFF",
+"STAND","START","STATE","STEAM","STEEL","STICK","STILL","STOCK","STONE","STORE",
+"STORM","STORY","STUCK","STUDY","STYLE","SWEET","SWIFT","TABLE","TAKEN","TASTE",
+"TASK","TAXES","TEACH","TEAMS","TEARS","THANK","THERE","THESE","THICK","THING",
+"THINK","THIRD","THOSE","THOUGH","THOUS","THREE","TIGHT","TIMES","TITLE","TODAY",
+"TOPIC","TOTAL","TOUCH","TOWARD","TRACK","TRADE","TRAIL","TRAIN","TRANS","TREAT",
+"TREND","TRIAL","TRICK","TRUST","TRUTH","TWICE","UNDER","UNION","UNTIL","UPPER",
+"VALUE","VARIA","VEGAN","VENUE","VERGE","VERSE","VIDEO","VISIT","WASTE","WATCH",
+"WATER","WHERE","WHICH","WHILE","WHITE","WHOLE","WHOSE","WOMAN","WORLD","WORTH",
+"WOUND","WRITE","WRONG","WROTE","YIELD","YOUNG","YOUTH"
+];
+
+let targetWord = '';
+let currentAttempt = 0;
+const maxAttempts = 6;
+const board = document.getElementById("board");
+const keyboardDiv = document.getElementById("keyboard");
+const message = document.getElementById("message");
+
+// Initialize board and keyboard
+function initBoard(){
+    board.innerHTML = '';
+    for(let i=0;i<maxAttempts*5;i++){
+        let tile=document.createElement("div");
+        tile.classList.add("tile");
+        board.appendChild(tile);
+    }
+}
+
+function initKeyboard(){
+    keyboardDiv.innerHTML='';
+    for(let letter of "ABCDEFGHIJKLMNOPQRSTUVWXYZ"){
+        let keyDiv=document.createElement("div");
+        keyDiv.classList.add("key");
+        keyDiv.textContent=letter;
+        keyboardDiv.appendChild(keyDiv);
+    }
+}
+
+// Pick random answer
+function pickWord(){
+    targetWord = ANSWER_WORDS[Math.floor(Math.random()*ANSWER_WORDS.length)].toUpperCase();
+}
+
+// Reveal answer on board
+function revealAnswer(){
+    const start = currentAttempt*5;
+    for(let i=0;i<5;i++){
+        let tile = board.children[start+i];
+        tile.textContent = targetWord[i];
+        tile.classList.add("correct");
+    }
+}
+
+// Update the on-screen keyboard
+function updateKeyboard(guess){
+    guess = guess.toUpperCase();
+    for(let i=0;i<guess.length;i++){
+        let keyDivs = document.querySelectorAll('#keyboard .key');
+        keyDivs.forEach(key=>{
+            if(key.textContent === guess[i]){
+                if(guess[i] === targetWord[i]){
+                    key.classList.add('correct');
+                    key.classList.remove('present','absent');
+                } else if(targetWord.includes(guess[i])){
+                    if(!key.classList.contains('correct')){
+                        key.classList.add('present');
+                        key.classList.remove('absent');
+                    }
+                } else {
+                    if(!key.classList.contains('correct') && !key.classList.contains('present')){
+                        key.classList.add('absent');
+                    }
+                }
+            }
+        });
+    }
+}
+
+// Submit guess
+function submitGuess(){
+    let input=document.getElementById("guessInput");
+    let guess=input.value.toUpperCase();
+    if(guess.length!==5){
+        message.textContent="Guess must be 5 letters!";
+        return;
+    }
+    if(currentAttempt>=maxAttempts) return;
+    message.textContent="";
+
+    let start=currentAttempt*5;
+    for(let i=0;i<5;i++){
+        let tile=board.children[start+i];
+        tile.textContent=guess[i];
+        if(guess[i]===targetWord[i]){
+            tile.classList.add("correct");
+        } else if(targetWord.includes(guess[i])){
+            tile.classList.add("present");
+        } else {
+            tile.classList.add("absent");
+        }
+    }
+
+    updateKeyboard(guess);
+
+    currentAttempt++;
+    input.value='';
+
+    if(guess===targetWord){
+        message.textContent=`🎉 You got it! The word was ${targetWord}.`;
+        revealAnswer();
+    } else if(currentAttempt===maxAttempts){
+        message.textContent=`❌ Game over! The word was ${targetWord}.`;
+        revealAnswer();
+    }
+}
+
+// Restart game
+function restartGame(){
+    currentAttempt=0;
+    message.textContent="";
+    pickWord();
+    initBoard();
+    initKeyboard();
+    document.getElementById("guessInput").value='';
+}
+
+// Initialize
+restartGame();
+</script>
+</body>
+</html>
